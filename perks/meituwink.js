@@ -2,7 +2,6 @@
  * meitu_wink.js
  * Shadowrocket & Node.js MITM http-response script for Meitu / Xiuxiu / Wink / Starii / Pixocial
  * Verified balance.json fields against 180.93.120.69 (UpLocket MITM proxy).
- * 12 11
  */
 
 (function () {
@@ -88,6 +87,26 @@
     }
   }
 
+  var isWalletOrUserEndpoint = /\/(coin_info|balance|meidou|bean|wallet|asset|user\/show)/i.test(url);
+
+  var baseBeanKeys = [
+    "meiye_balance", "meidou_balance", "total_amount", "my_credits", "meidou_available_amount",
+    "bean", "beans", "bean_num", "beanNum", "bean_count", "beanCount", "bean_amount",
+    "wink_bean", "winkBean", "wink_beans", "winkBeans", "wink_coin", "winkCoin",
+    "ai_bean", "aiBean", "ai_beans", "aiBeans", "meidou", "meidou_num", "meidou_amount",
+    "meiye_num", "meiye_amount", "free_bean", "pay_bean", "total_bean", "total_coin",
+    "coin", "coins", "coin_num", "coin_amount", "credit", "credits", "credit_num",
+    "balance", "available_balance", "total_balance",
+    "remain_count", "remainCount", "remain_num", "remainNum",
+    "left_count", "leftCount", "left_num", "leftNum",
+    "free_count", "freeCount", "free_num", "freeNum",
+    "available_count", "availableCount", "quota", "total_quota", "remain_quota"
+  ];
+
+  var walletExtraKeys = [
+    "amount", "num", "count", "total", "total_num", "available", "usable", "remain", "surplus"
+  ];
+
   function patchVipAndBeans(node, depth) {
     if (!node || typeof node !== "object" || depth > 10) return;
     if (Array.isArray(node)) {
@@ -122,25 +141,20 @@
       }
     }
 
-    var beanKeys = [
-      "meiye_balance", "meidou_balance", "total_amount", "my_credits", "meidou_available_amount",
-      "bean", "beans", "bean_num", "beanNum", "bean_count", "beanCount",
-      "wink_bean", "winkBean", "wink_beans", "winkBeans",
-      "ai_bean", "aiBean", "ai_beans", "aiBeans", "meidou",
-      "coin", "coins", "coin_num", "credit", "credits", "credit_num",
-      "balance", "available_balance", "total_balance",
-      "remain_count", "remainCount", "remain_num", "remainNum",
-      "left_count", "leftCount", "left_num", "leftNum",
-      "free_count", "freeCount", "free_num", "freeNum",
-      "available_count", "availableCount", "quota", "total_quota", "remain_quota"
-    ];
-    for (var q = 0; q < beanKeys.length; q++) {
-      var qk = beanKeys[q];
+    for (var q = 0; q < baseBeanKeys.length; q++) {
+      var qk = baseBeanKeys[q];
       if (Object.prototype.hasOwnProperty.call(node, qk)) {
-        if (typeof node[qk] === "number") {
-          node[qk] = BEAN_AMOUNT;
-        } else if (typeof node[qk] === "string") {
-          node[qk] = String(BEAN_AMOUNT);
+        if (typeof node[qk] === "number") node[qk] = BEAN_AMOUNT;
+        else if (typeof node[qk] === "string") node[qk] = String(BEAN_AMOUNT);
+      }
+    }
+
+    if (isWalletOrUserEndpoint) {
+      for (var w = 0; w < walletExtraKeys.length; w++) {
+        var wk = walletExtraKeys[w];
+        if (Object.prototype.hasOwnProperty.call(node, wk)) {
+          if (typeof node[wk] === "number") node[wk] = BEAN_AMOUNT;
+          else if (typeof node[wk] === "string" && /^\d+$/.test(node[wk])) node[wk] = String(BEAN_AMOUNT);
         }
       }
     }
@@ -196,47 +210,44 @@
     }
     mergeInto(obj.data, WINK_SVIP_DATA);
 
-    // Populate memberships array when memberships_return_mode=1 or memberships exists
-    if (Array.isArray(obj.data.memberships) || /memberships_return_mode=1/i.test(url)) {
-      obj.data.memberships = [
-        {
-          id: "5",
-          display_name: "Wink VIP+",
-          gid: "1230010086",
-          vip_type: 2,
-          derive_type: 2,
-          derive_type_name: "SVIP",
-          is_vip: true,
-          is_svip: true,
-          use_vip: true,
-          have_valid_contract: true,
-          valid_time: EXPIRE_MS_NUM,
-          expire_date: EXPIRE_MS_NUM,
-          invalid_time: EXPIRE_MS_STR,
-          current_order_invalid_time: EXPIRE_MS_STR,
-          sub_type: 2,
-          period_type: 1,
-          contract_status: 1
-        },
-        {
-          id: "4",
-          display_name: "Wink会员",
-          gid: "1230010086",
-          vip_type: 1,
-          derive_type: 1,
-          is_vip: true,
-          use_vip: true,
-          have_valid_contract: true,
-          valid_time: EXPIRE_MS_NUM,
-          expire_date: EXPIRE_MS_NUM,
-          invalid_time: EXPIRE_MS_STR,
-          current_order_invalid_time: EXPIRE_MS_STR,
-          sub_type: 1,
-          period_type: 1,
-          contract_status: 1
-        }
-      ];
-    }
+    obj.data.memberships = [
+      {
+        id: "5",
+        display_name: "Wink VIP+",
+        gid: "1230010086",
+        vip_type: 2,
+        derive_type: 2,
+        derive_type_name: "SVIP",
+        is_vip: true,
+        is_svip: true,
+        use_vip: true,
+        have_valid_contract: true,
+        valid_time: EXPIRE_MS_NUM,
+        expire_date: EXPIRE_MS_NUM,
+        invalid_time: EXPIRE_MS_STR,
+        current_order_invalid_time: EXPIRE_MS_STR,
+        sub_type: 2,
+        period_type: 1,
+        contract_status: 1
+      },
+      {
+        id: "4",
+        display_name: "Wink会员",
+        gid: "1230010086",
+        vip_type: 1,
+        derive_type: 1,
+        is_vip: true,
+        use_vip: true,
+        have_valid_contract: true,
+        valid_time: EXPIRE_MS_NUM,
+        expire_date: EXPIRE_MS_NUM,
+        invalid_time: EXPIRE_MS_STR,
+        current_order_invalid_time: EXPIRE_MS_STR,
+        sub_type: 1,
+        period_type: 1,
+        contract_status: 1
+      }
+    ];
 
     obj.is_vip = true;
     obj.is_svip = true;
