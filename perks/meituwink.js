@@ -1,7 +1,8 @@
 /*
  * meitu_wink.js
- * Shadowrocket http-response script for Meitu / Xiuxiu / Wink / Starii / Pixocial
- * Upgraded for Wink VIP+ (SVIP), 99999 beans/credits, and Meitu/VESDK compatibility.
+ * Shadowrocket & Node.js MITM http-response script for Meitu / Xiuxiu / Wink / Starii / Pixocial
+ * Verified balance.json fields against 180.93.120.69 (UpLocket MITM proxy).
+ * 12 11
  */
 
 (function () {
@@ -24,13 +25,12 @@
     return;
   }
 
-  // 2099-01-01T00:00:00Z in ms (exact value used by UpLocket MITM)
   var EXPIRE_MS_NUM = 4070908800000;
   var EXPIRE_MS_STR = "4070908800000";
   var EXPIRE_SEC_NUM = 4070908800;
   var BEAN_AMOUNT = 99999;
 
-  var WINK_MEITU_DATA = {
+  var WINK_SVIP_DATA = {
     active_sub_type: 2,
     account_type: 1,
     sub_type_name: "续期",
@@ -52,20 +52,22 @@
     vip_type: 2,
     expire_date: EXPIRE_MS_NUM,
     valid_time: EXPIRE_MS_NUM,
-    membership: {
-      id: "4",
-      display_name: "Wink VIP+",
-      gid: "1230010086",
-      vip_type: 2,
-      is_vip: true,
-      is_svip: true,
-      valid_time: EXPIRE_MS_NUM,
-      expire_date: EXPIRE_MS_NUM
-    },
     invalid_time: EXPIRE_MS_STR,
     sub_type: 2,
     period_type: 1,
-    contract_status: 1
+    contract_status: 1,
+    membership: {
+      id: "5",
+      display_name: "Wink VIP+",
+      gid: "1230010086",
+      vip_type: 2,
+      derive_type: 2,
+      is_vip: true,
+      is_svip: true,
+      valid_time: EXPIRE_MS_NUM,
+      expire_date: EXPIRE_MS_NUM,
+      invalid_time: EXPIRE_MS_STR
+    }
   };
 
   function mergeInto(target, src) {
@@ -95,7 +97,6 @@
       return;
     }
 
-    // 1. Boolean TRUE flags (VIP, SVIP, entitlements, unlocked features)
     var boolTrueKeys = [
       "is_vip", "isVip", "vip", "is_svip", "isSvip", "svip",
       "is_pro", "isPro", "is_premium", "isPremium", "has_vip", "hasVip",
@@ -108,13 +109,11 @@
       setTypedBool(node, boolTrueKeys[b], true);
     }
 
-    // 2. Boolean FALSE flags (locks, limits, ad/renew prompts)
     var boolFalseKeys = ["is_limit", "isLimit", "need_vip", "needVip", "is_locked", "locked", "show_renew_tip"];
     for (var f = 0; f < boolFalseKeys.length; f++) {
       setTypedBool(node, boolFalseKeys[f], false);
     }
 
-    // 3. VIP / SVIP tier fields (upgrade 0 or 1 -> 2 for VIP+/SVIP)
     var tierKeys = ["vip_type", "vipType", "vip_level", "vipLevel", "derive_type", "sub_type", "subType"];
     for (var t = 0; t < tierKeys.length; t++) {
       var tk = tierKeys[t];
@@ -123,8 +122,8 @@
       }
     }
 
-    // 4. Wink Beans / Credits / Quota / Balance -> 99999
     var beanKeys = [
+      "meiye_balance", "meidou_balance", "total_amount", "my_credits", "meidou_available_amount",
       "bean", "beans", "bean_num", "beanNum", "bean_count", "beanCount",
       "wink_bean", "winkBean", "wink_beans", "winkBeans",
       "ai_bean", "aiBean", "ai_beans", "aiBeans", "meidou",
@@ -140,13 +139,12 @@
       if (Object.prototype.hasOwnProperty.call(node, qk)) {
         if (typeof node[qk] === "number") {
           node[qk] = BEAN_AMOUNT;
-        } else if (typeof node[qk] === "string" && /^\d+$/.test(node[qk])) {
+        } else if (typeof node[qk] === "string") {
           node[qk] = String(BEAN_AMOUNT);
         }
       }
     }
 
-    // 5. Expiration timestamps -> 2099
     var expireKeys = [
       "expire_date", "expire_time", "expireTime", "valid_time", "validTime",
       "invalid_time", "invalidTime", "current_order_invalid_time", "end_time", "endTime"
@@ -172,7 +170,23 @@
     }
   }
 
-  // Subscription / VIP / Group endpoints (api-sub & api-sub-backup)
+  // 1. Wink / Meitu Virtual Account Balance (Hạt đậu / Meidou) — exact 180.93.120.69 schema
+  if (/\/v1\/virtual\/account\/balance\.json/i.test(url)) {
+    if (!obj.data || typeof obj.data !== "object" || Array.isArray(obj.data)) {
+      obj.data = {};
+    }
+    obj.data.meiye_balance = String(BEAN_AMOUNT);
+    obj.data.total_amount = String(BEAN_AMOUNT);
+    obj.data.meiye_freeze_amount = "0";
+    obj.data.my_credits = String(BEAN_AMOUNT);
+    obj.data.meidou_balance = String(BEAN_AMOUNT);
+    obj.data.balance = BEAN_AMOUNT;
+    obj.data.meidou_available_amount = BEAN_AMOUNT;
+    $done({ body: JSON.stringify(obj) });
+    return;
+  }
+
+  // 2. Subscription / VIP / Group endpoints (api-sub & api-sub-backup)
   if (
     /api-sub(\-backup)?\.meitu\.com/i.test(url) &&
     /\/(vip|sub|user\/vip_info|rights|privilege|member)/i.test(url)
@@ -180,10 +194,50 @@
     if (!obj.data || typeof obj.data !== "object" || Array.isArray(obj.data)) {
       obj.data = {};
     }
-    mergeInto(obj.data, WINK_MEITU_DATA);
-    if (Array.isArray(obj.data.memberships)) {
-      patchVipAndBeans(obj.data.memberships, 0);
+    mergeInto(obj.data, WINK_SVIP_DATA);
+
+    // Populate memberships array when memberships_return_mode=1 or memberships exists
+    if (Array.isArray(obj.data.memberships) || /memberships_return_mode=1/i.test(url)) {
+      obj.data.memberships = [
+        {
+          id: "5",
+          display_name: "Wink VIP+",
+          gid: "1230010086",
+          vip_type: 2,
+          derive_type: 2,
+          derive_type_name: "SVIP",
+          is_vip: true,
+          is_svip: true,
+          use_vip: true,
+          have_valid_contract: true,
+          valid_time: EXPIRE_MS_NUM,
+          expire_date: EXPIRE_MS_NUM,
+          invalid_time: EXPIRE_MS_STR,
+          current_order_invalid_time: EXPIRE_MS_STR,
+          sub_type: 2,
+          period_type: 1,
+          contract_status: 1
+        },
+        {
+          id: "4",
+          display_name: "Wink会员",
+          gid: "1230010086",
+          vip_type: 1,
+          derive_type: 1,
+          is_vip: true,
+          use_vip: true,
+          have_valid_contract: true,
+          valid_time: EXPIRE_MS_NUM,
+          expire_date: EXPIRE_MS_NUM,
+          invalid_time: EXPIRE_MS_STR,
+          current_order_invalid_time: EXPIRE_MS_STR,
+          sub_type: 1,
+          period_type: 1,
+          contract_status: 1
+        }
+      ];
     }
+
     obj.is_vip = true;
     obj.is_svip = true;
     obj.use_vip = true;
@@ -191,7 +245,7 @@
     return;
   }
 
-  // All other Wink / Meitu / VESDK / Starii / Pixocial JSON endpoints (user/show, bean, func_list, func_limit, etc.)
+  // 3. All other Wink / Meitu / VESDK / Starii / Pixocial JSON endpoints
   if (/(meitu\.com|meitumv\.com|meituyun\.com|wink\.com|starii\.com|pixocial\.com)/i.test(url)) {
     patchVipAndBeans(obj, 0);
     $done({ body: JSON.stringify(obj) });
