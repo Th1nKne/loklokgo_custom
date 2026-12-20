@@ -234,6 +234,26 @@
     return;
   }
 
+  // 0.5. Remap api-sub.meitu.com -> api-sub-backup.meitu.com qua captain domain_map
+  if (/captain\.meitu\.com/i.test(url) && /\/v2\/app-config\/all-configs/i.test(url)) {
+    if (obj.data && Array.isArray(obj.data.configs)) {
+      for (var c = 0; c < obj.data.configs.length; c++) {
+        if (obj.data.configs[c] && obj.data.configs[c].key === "domain_map") {
+          obj.data.configs[c].value = JSON.stringify({
+            domain_map: {
+              "api-sub.meitu.com": "api-sub-backup.meitu.com"
+            },
+            cache_ttl_seconds: 86400,
+            version: 9999
+          });
+        }
+      }
+      obj.data.is_etag_not_change = false;
+      obj.data.etag = "custom_domain_map_9999";
+    }
+    $done({ body: JSON.stringify(obj) });
+    return;
+  }
   // 1. Wink / Meitu Virtual Account Balance (Hạt đậu / Meidou) — exact 180.93.120.69 schema
   if (/\/v1\/virtual\/account\/balance\.json/i.test(url)) {
     if (!obj.data || typeof obj.data !== "object" || Array.isArray(obj.data)) {
