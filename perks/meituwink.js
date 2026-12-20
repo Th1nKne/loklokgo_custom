@@ -201,19 +201,28 @@
     /api\.account\.meitu\.com/i.test(url) &&
     /\/users\/show_current\.json/i.test(url)
   ) {
+    var vipObj = {
+      xiuxiu_vip: 2,
+      list: [
+        {
+          app_id: 18,
+          icon: "https://account.meitu.com/static/image/xiuxiu.png",
+          status: 1
+        }
+      ]
+    };
+    var targetUser = null;
     if (obj.response && obj.response.user && typeof obj.response.user === "object") {
-      obj.response.user.vip = {
-        xiuxiu_vip: 2,
-        list: [
-          {
-            app_id: 18,
-            icon: "https://account.meitu.com/static/image/xiuxiu.png",
-            status: 1
-          }
-        ]
-      };
-      obj.response.user.is_vip = true;
-      obj.response.user.vip_type = 2;
+      targetUser = obj.response.user;
+    } else if (obj.response && typeof obj.response === "object" && !Array.isArray(obj.response) && Object.keys(obj.response).length > 0) {
+      targetUser = obj.response;
+    } else if (obj.data && typeof obj.data === "object") {
+      targetUser = (obj.data.user && typeof obj.data.user === "object") ? obj.data.user : obj.data;
+    }
+    if (targetUser) {
+      targetUser.vip = vipObj;
+      targetUser.is_vip = true;
+      targetUser.vip_type = 2;
     }
     $done({ body: JSON.stringify(obj) });
     return;
