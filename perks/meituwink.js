@@ -218,11 +218,17 @@
       targetUser = obj.response;
     } else if (obj.data && typeof obj.data === "object") {
       targetUser = (obj.data.user && typeof obj.data.user === "object") ? obj.data.user : obj.data;
+    } else if (obj.user && typeof obj.user === "object") {
+      targetUser = obj.user;
     }
     if (targetUser) {
       targetUser.vip = vipObj;
       targetUser.is_vip = true;
       targetUser.vip_type = 2;
+    } else {
+      obj.vip = vipObj;
+      obj.is_vip = true;
+      obj.vip_type = 2;
     }
     $done({ body: JSON.stringify(obj) });
     return;
