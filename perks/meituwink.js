@@ -196,6 +196,29 @@
     }
   }
 
+  // 0. Meitu / Xiuxiu account profile (verified against UpLocket)
+  if (
+    /api\.account\.meitu\.com/i.test(url) &&
+    /\/users\/show_current\.json/i.test(url)
+  ) {
+    if (obj.response && obj.response.user && typeof obj.response.user === "object") {
+      obj.response.user.vip = {
+        xiuxiu_vip: 2,
+        list: [
+          {
+            app_id: 18,
+            icon: "https://account.meitu.com/static/image/xiuxiu.png",
+            status: 1
+          }
+        ]
+      };
+      obj.response.user.is_vip = true;
+      obj.response.user.vip_type = 2;
+    }
+    $done({ body: JSON.stringify(obj) });
+    return;
+  }
+
   // 1. Wink / Meitu Virtual Account Balance (Hạt đậu / Meidou) — exact 180.93.120.69 schema
   if (/\/v1\/virtual\/account\/balance\.json/i.test(url)) {
     if (!obj.data || typeof obj.data !== "object" || Array.isArray(obj.data)) {
