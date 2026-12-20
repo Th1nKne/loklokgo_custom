@@ -1,7 +1,10 @@
 /*
  * meitu_wink.js
  * Shadowrocket & Node.js MITM http-response script for Meitu / Xiuxiu / Wink / Starii / Pixocial
- * Verified balance.json fields against 180.93.120.69 (UpLocket MITM proxy).
+ * Verified against 180.93.120.69 & products_group.json:
+ *   - Wink VIP  = commodity_id "4", level 1, "Wink会员" / "普通会员"
+ *   - Wink VIP+ = commodity_id "29", level 2, "Wink SVIP" / "高级会员"
+ *   - Beans     = balance.json (meiye_balance / meidou_balance / total_amount / my_credits = "99999")
  */
 
 (function () {
@@ -41,8 +44,10 @@
     active_sub_type_name: "续期",
     use_vip: true,
     have_valid_contract: true,
-    derive_type_name: "SVIP",
+    derive_type_name: "高级会员",
     derive_type: 2,
+    level: 2,
+    level_name: "高级会员",
     in_trial_period: false,
     is_vip: true,
     is_svip: true,
@@ -56,16 +61,23 @@
     period_type: 1,
     contract_status: 1,
     membership: {
-      id: "5",
-      display_name: "Wink VIP+",
+      id: "29",
+      code: "29",
+      display_name: "Wink SVIP",
+      name: "Wink SVIP",
       gid: "1230010086",
+      level: 2,
+      level_name: "高级会员",
       vip_type: 2,
       derive_type: 2,
       is_vip: true,
       is_svip: true,
+      use_vip: true,
+      have_valid_contract: true,
       valid_time: EXPIRE_MS_NUM,
       expire_date: EXPIRE_MS_NUM,
-      invalid_time: EXPIRE_MS_STR
+      invalid_time: EXPIRE_MS_STR,
+      current_order_invalid_time: EXPIRE_MS_STR
     }
   };
 
@@ -133,7 +145,7 @@
       setTypedBool(node, boolFalseKeys[f], false);
     }
 
-    var tierKeys = ["vip_type", "vipType", "vip_level", "vipLevel", "derive_type", "sub_type", "subType"];
+    var tierKeys = ["vip_type", "vipType", "vip_level", "vipLevel", "derive_type", "sub_type", "subType", "level"];
     for (var t = 0; t < tierKeys.length; t++) {
       var tk = tierKeys[t];
       if (Object.prototype.hasOwnProperty.call(node, tk) && typeof node[tk] === "number" && node[tk] < 2) {
@@ -212,12 +224,16 @@
 
     obj.data.memberships = [
       {
-        id: "5",
-        display_name: "Wink VIP+",
+        id: "29",
+        code: "29",
+        display_name: "Wink SVIP",
+        name: "Wink SVIP",
         gid: "1230010086",
+        level: 2,
+        level_name: "高级会员",
         vip_type: 2,
         derive_type: 2,
-        derive_type_name: "SVIP",
+        derive_type_name: "高级会员",
         is_vip: true,
         is_svip: true,
         use_vip: true,
@@ -232,10 +248,15 @@
       },
       {
         id: "4",
+        code: "4",
         display_name: "Wink会员",
+        name: "Wink会员",
         gid: "1230010086",
+        level: 1,
+        level_name: "普通会员",
         vip_type: 1,
         derive_type: 1,
+        derive_type_name: "普通会员",
         is_vip: true,
         use_vip: true,
         have_valid_contract: true,
